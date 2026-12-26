@@ -5,6 +5,47 @@ import { sendEmail } from "../../utils/sendEmail";
 import { User } from "../user/user.model";
 const OTP_EXPIRATION = 2 * 60 // 2minute
 
+const memoryOtpStore = new Map<string, { otp: string; expiresAt: number }>();
+
+const setOtp = async (key: string, otp: string) => {
+    if (redisClient.isReady) {
+        await redisClient.set(key, otp, {
+            expiration: {
+                type: "EX",
+                value: OTP_EXPIRATION
+            }
+        });
+        return;
+    }
+
+    memoryOtpStore.set(key, {
+        otp,
+        expiresAt: Date.now() + OTP_EXPIRATION * 1000
+    });
+};
+
+const getOtp = async (key: string): Promise<string | null> => {
+    if (redisClient.isReady) {
+        return await redisClient.get(key);
+    }
+
+    const entry = memoryOtpStore.get(key);
+    if (!entry) return null;
+    if (Date.now() > entry.expiresAt) {
+        memoryOtpStore.delete(key);
+        return null;
+    }
+    return entry.otp;
+};
+
+const deleteOtp = async (key: string) => {
+    if (redisClient.isReady) {
+        await redisClient.del([key]);
+        return;
+    }
+    memoryOtpStore.delete(key);
+};
+
 const generateOtp = (length = 6) => {
     //6 digit otp
     const otp = crypto.randomInt(10 ** (length - 1), 10 ** length).toString()
@@ -29,12 +70,7 @@ const sendOTP = async (email: string, name: string) => {
 
     const redisKey = `otp:${email}`
 
-    await redisClient.set(redisKey, otp, {
-        expiration: {
-            type: "EX",
-            value: OTP_EXPIRATION
-        }
-    })
+    await setOtp(redisKey, otp);
 
     await sendEmail({
         to: email,
@@ -60,7 +96,7 @@ const verifyOTP = async (email: string, otp: string) => {
 
     const redisKey = `otp:${email}`
 
-    const savedOtp = await redisClient.get(redisKey)
+    const savedOtp = await getOtp(redisKey);
 
     if (!savedOtp) {
         throw new AppError(401, "Invalid OTP");
@@ -73,7 +109,7 @@ const verifyOTP = async (email: string, otp: string) => {
 
     await Promise.all([
         User.updateOne({ email }, { isVerified: true }, { runValidators: true }),
-        redisClient.del([redisKey])
+        deleteOtp(redisKey)
     ])
 
 };

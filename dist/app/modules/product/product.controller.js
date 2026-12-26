@@ -9,22 +9,64 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
         step((generator = generator.apply(thisArg, _arguments || [])).next());
     });
 };
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ProductController = void 0;
+const http_status_codes_1 = __importDefault(require("http-status-codes"));
+const cloudinary_config_1 = require("../../config/cloudinary.config");
+const AppError_1 = __importDefault(require("../../errorHelpers/AppError"));
 const catchAsync_1 = require("../../utils/catchAsync");
 const sendResponse_1 = require("../../utils/sendResponse");
+const product_model_1 = require("./product.model");
 const product_service_1 = require("./product.service");
+// const fixOrderDefaults = async (req: Request, res: Response) => {
+//     try {
+//         // Find products that still have the old 'category' field
+//         const result = await Product.updateMany(
+//             { category: { $exists: true, $ne: null } },
+//             [
+//                 // Step 1: Set the new 'categories' array using the value of the old 'category'
+//                 { $set: { categories: ["$category"] } },
+//                 // Step 2: Completely remove the old 'category' field to clean up the database
+//                 { $unset: "category" }
+//             ]
+//         );
+//         res.status(200).json({
+//             success: true,
+//             message: `Successfully migrated categories for ${result.modifiedCount} products.`,
+//         });
+//     } catch (error) {
+//         res.status(500).json({
+//             success: false,
+//             message: "Failed to migrate categories.",
+//             error
+//         });
+//     }
+// };
 const createProduct = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    // Cast req.files to handle the structure created by multer.fields()
     const files = req.files;
-    // Safely extract the arrays (default to empty array if undefined)
     const galleryFiles = (files === null || files === void 0 ? void 0 : files['images']) || [];
     const featureFiles = (files === null || files === void 0 ? void 0 : files['featureImages']) || [];
     const videoFiles = (files === null || files === void 0 ? void 0 : files['video']) || [];
-    const payload = Object.assign(Object.assign({}, req.body), { images: galleryFiles.map(file => file.location), featureImages: featureFiles.map(file => file.location) });
-    // Safely check if a video was actually uploaded before adding it to payload
-    if (videoFiles.length > 0) {
-        payload.video = videoFiles[0].location; // <-- Grab the S3 URL of the first (and only) video
+    const manualFiles = (files === null || files === void 0 ? void 0 : files['userManual']) || [];
+    const [uploadedImages, uploadedFeatureImages, uploadedVideo, uploadedManual] = yield Promise.all([
+        Promise.all(galleryFiles.map(file => (0, cloudinary_config_1.uploadProductFileToCloudinary)(file, "amkov/products/images", "image"))),
+        Promise.all(featureFiles.map(file => (0, cloudinary_config_1.uploadProductFileToCloudinary)(file, "amkov/products/features", "image"))),
+        videoFiles.length > 0
+            ? (0, cloudinary_config_1.uploadProductFileToCloudinary)(videoFiles[0], "amkov/products/videos", "video")
+            : Promise.resolve(undefined),
+        manualFiles.length > 0
+            ? (0, cloudinary_config_1.uploadProductFileToCloudinary)(manualFiles[0], "amkov/products/manuals", "raw")
+            : Promise.resolve(undefined),
+    ]);
+    const payload = Object.assign(Object.assign({}, req.body), { images: uploadedImages, featureImages: uploadedFeatureImages });
+    if (uploadedVideo) {
+        payload.video = uploadedVideo;
+    }
+    if (uploadedManual) {
+        payload.userManual = uploadedManual;
     }
     const result = yield product_service_1.ProductService.createProduct(payload);
     (0, sendResponse_1.sendResponse)(res, {
@@ -82,6 +124,7 @@ const updateProduct = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 
     const galleryFiles = (files === null || files === void 0 ? void 0 : files['images']) || [];
     const featureFiles = (files === null || files === void 0 ? void 0 : files['featureImages']) || [];
     const videoFiles = (files === null || files === void 0 ? void 0 : files['video']) || [];
+    const manualFiles = (files === null || files === void 0 ? void 0 : files['userManual']) || [];
     // 1. Safely extract existing images from req.body (FormData can send string or array)
     let existingImages = [];
     if (req.body.images) {
@@ -91,16 +134,33 @@ const updateProduct = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 
     if (req.body.featureImages) {
         existingFeatureImages = Array.isArray(req.body.featureImages) ? req.body.featureImages : [req.body.featureImages];
     }
-    // 2. Use Partial<IProduct> since an update might not include every required field
-    const payload = Object.assign(Object.assign({}, req.body), { 
-        // 3. MERGE the existing images with the newly uploaded ones
-        images: [...existingImages, ...galleryFiles.map(file => file.location)], featureImages: [...existingFeatureImages, ...featureFiles.map(file => file.location)] });
+    // 2. Upload any new files to Cloudinary in parallel
+    const [uploadedImages, uploadedFeatureImages, uploadedVideo, uploadedManual] = yield Promise.all([
+        Promise.all(galleryFiles.map(file => (0, cloudinary_config_1.uploadProductFileToCloudinary)(file, "amkov/products/images", "image"))),
+        Promise.all(featureFiles.map(file => (0, cloudinary_config_1.uploadProductFileToCloudinary)(file, "amkov/products/features", "image"))),
+        videoFiles.length > 0
+            ? (0, cloudinary_config_1.uploadProductFileToCloudinary)(videoFiles[0], "amkov/products/videos", "video")
+            : Promise.resolve(undefined),
+        manualFiles.length > 0
+            ? (0, cloudinary_config_1.uploadProductFileToCloudinary)(manualFiles[0], "amkov/products/manuals", "raw")
+            : Promise.resolve(undefined),
+    ]);
+    // 3. Use Partial<IProduct> since an update might not include every required field
+    const payload = Object.assign(Object.assign({}, req.body), { images: [...existingImages, ...uploadedImages], featureImages: [...existingFeatureImages, ...uploadedFeatureImages] });
     // 4. Handle Video safely
-    if (videoFiles.length > 0) {
-        payload.video = videoFiles[0].location; // New video uploaded
+    if (uploadedVideo) {
+        payload.video = uploadedVideo;
     }
     else if (req.body.video) {
-        payload.video = req.body.video; // Keep existing video
+        payload.video = req.body.video;
+    }
+    // 5. Handle User Manual PDF safely
+    if (uploadedManual) {
+        payload.userManual = uploadedManual;
+        payload.deleteManual = false;
+    }
+    else if (req.body.userManual && !req.body.deleteManual) {
+        payload.userManual = req.body.userManual;
     }
     const result = yield product_service_1.ProductService.updateProduct(req.params.id, payload);
     (0, sendResponse_1.sendResponse)(res, {
@@ -120,12 +180,33 @@ const deleteProduct = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 
         data: result,
     });
 }));
+const getProductManual = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    const { slug } = req.params;
+    const isDownload = req.query.download === "1" || req.query.download === "true";
+    const product = yield product_model_1.Product.findOne({ slug }).select("slug userManual");
+    if (!product || !product.userManual) {
+        throw new AppError_1.default(http_status_codes_1.default.NOT_FOUND, "Product user manual not found");
+    }
+    const fetchUrl = (0, cloudinary_config_1.getCloudinaryPdfDownloadUrl)(product.userManual) || product.userManual;
+    const upstream = yield fetch(fetchUrl);
+    if (!upstream.ok) {
+        throw new AppError_1.default(http_status_codes_1.default.BAD_GATEWAY, "Failed to retrieve user manual PDF");
+    }
+    const pdfBuffer = Buffer.from(yield upstream.arrayBuffer());
+    const safeSlug = product.slug.replace(/[^a-z0-9-_]/gi, "-") || "product";
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `${isDownload ? "attachment" : "inline"}; filename="${safeSlug}-user-manual.pdf"`);
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    res.status(http_status_codes_1.default.OK).send(pdfBuffer);
+}));
 exports.ProductController = {
+    // fixOrderDefaults,
     createProduct,
     getAllProducts,
     getProductShortInfo,
     getRelativeProducts,
     getSingleProduct,
+    getProductManual,
     updateProduct,
     deleteProduct,
 };

@@ -17,12 +17,13 @@ exports.createBlogZodSchema = zod_1.z.object({
     focusingKeyword: zod_1.z.string().optional(),
     content: zod_1.z.string().min(20),
     thumbnail: zod_1.z.string().optional(),
+    deletedThumbnail: zod_1.z.string().optional(),
 });
 // Update Product Validator
 exports.updateBlogZodSchema = zod_1.z.object({
     title: zod_1.z.string().min(2, "Title must be at least 2 characters").optional(),
     slug: zod_1.z.string().optional(),
-    category: zod_1.z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid category ID").optional(), // ObjectId validation
+    category: zod_1.z.string().optional(),
     metaTitle: zod_1.z.string().optional(),
     metaDescription: zod_1.z.string().optional(),
     description: zod_1.z.string().optional(),
@@ -33,7 +34,8 @@ exports.updateBlogZodSchema = zod_1.z.object({
     relevantKeywords: zod_1.z.array(zod_1.z.string()).optional(),
     focusingKeyword: zod_1.z.string().optional(),
     content: zod_1.z.string().optional(),
-    thumbnail: zod_1.z.string().url("Thumbnail must be a valid URL").optional(),
+    thumbnail: zod_1.z.string().optional(),
+    deletedThumbnail: zod_1.z.string().optional(),
     views: zod_1.z.number().int().nonnegative().optional(),
     isPublished: zod_1.z.boolean().optional(),
 });

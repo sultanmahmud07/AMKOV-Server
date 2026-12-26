@@ -12,6 +12,11 @@ const specificationSchema = z.object({
     value: z.string(),
 });
 
+const faqSchema = z.object({
+    question: z.string().min(1, "Question is required"),
+    answer: z.string().min(1, "Answer is required"),
+});
+
 export const createProductZodSchema = z.object({
     name: z.string(),
     slug: z.string(),
@@ -21,12 +26,14 @@ export const createProductZodSchema = z.object({
     basePrice: z.number(),
     categories: z.array(z.string()).optional(),
     video: z.string().optional(), // New field for video URL
+    userManual: z.string().optional(), // User manual PDF URL
     orderBy: z.number().optional(),
     isFeatured: z.boolean().optional(),
     isMenu: z.boolean().optional(),
     isTrendy: z.boolean().optional(),
     bulletPoints: z.array(z.string()).optional(), // Back to normal!
     specifications: z.array(specificationSchema).optional(), // Back to normal!
+    faqs: z.array(faqSchema).optional(),
     variations: z.array(productVariationSchema).min(1, "At least one variation is required"),
 });
 
@@ -39,6 +46,8 @@ export const updateProductZodSchema = z.object({
     basePrice: z.number().optional(), 
     categories: z.array(z.string()).optional(),
     video: z.string().optional(),
+    userManual: z.string().optional(),
+    deleteManual: z.boolean().optional(),
     isFeatured: z.boolean().optional(),
     orderBy: z.number().optional(),
     deleteImages: z.array(z.string()).optional(), 
@@ -46,5 +55,6 @@ export const updateProductZodSchema = z.object({
     isTrendy: z.boolean().optional(),
     bulletPoints: z.array(z.string()).optional(),
     specifications: z.array(specificationSchema).optional(),
+    faqs: z.array(faqSchema).optional(),
     variations: z.array(productVariationSchema).min(1, "At least one variation is required").optional(),
 });

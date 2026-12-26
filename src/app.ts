@@ -23,6 +23,7 @@ app.set("trust proxy", 1)
 app.use(cors({
     origin: [
         "http://localhost:3000",
+        "http://localhost:3001",
         "http://52.55.98.134:3001",
         "https://52.55.98.134:3001",
         "https://admin.amkov.com",

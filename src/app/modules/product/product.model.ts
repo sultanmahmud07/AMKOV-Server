@@ -1,5 +1,5 @@
 import { model, Schema } from "mongoose";
-import { IProduct, IProductVariation, ISpecification } from "./product.interface";
+import { IProduct, IProductFaq, IProductVariation, ISpecification } from "./product.interface";
 
 const productVariationSchema = new Schema<IProductVariation>({
   size: { type: String },
@@ -13,6 +13,11 @@ const specificationSchema = new Schema<ISpecification>({
   value: { type: String, required: true }
 }, { _id: false });
 
+const productFaqSchema = new Schema<IProductFaq>({
+  question: { type: String, required: true, trim: true },
+  answer: { type: String, required: true, trim: true },
+}, { _id: false });
+
 const productSchema = new Schema<IProduct>(
   {
     name: { type: String, required: true },
@@ -22,8 +27,10 @@ const productSchema = new Schema<IProduct>(
     metaTitle: { type: String },
     metaDescription: { type: String },
     specifications: { type: [specificationSchema], default: [] },
+    faqs: { type: [productFaqSchema], default: [] },
     images: { type: [String], default: [] },
     video: { type: String }, // Store the video URL directly
+    userManual: { type: String }, // Store the user manual PDF URL directly
     deleteImages: { type: [String], default: [] },
     isFeatured: { type: Boolean, default: false },
     isMenu: { type: Boolean },

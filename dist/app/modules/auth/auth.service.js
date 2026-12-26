@@ -109,7 +109,6 @@ const getMe = (userId) => __awaiter(void 0, void 0, void 0, function* () {
     };
 });
 exports.AuthServices = {
-    // credentialsLogin,
     getNewAccessToken,
     getMe,
     changePassword,

@@ -1,10 +1,20 @@
 
 import { deleteFileFromS3 } from "../../config/aws.config";
+import { deleteImageFromCLoudinary } from "../../config/cloudinary.config";
 import { QueryBuilder } from "../../utils/QueryBuilder";
 import { Category } from "../category/category.model";
 import { productSearchableFields } from "./product.constant";
 import { IProduct } from "./product.interface";
 import { Product } from "./product.model";
+
+const deleteCloudAsset = async (url: string) => {
+    if (!url) return;
+    if (url.includes("res.cloudinary.com")) {
+        await deleteImageFromCLoudinary(url);
+        return;
+    }
+    await deleteFileFromS3(url);
+};
 
 const createProduct = async (payload: IProduct) => {
     const existingProduct = await Product.findOne({ slug: payload.slug });
@@ -185,11 +195,32 @@ const updateProduct = async (id: string, payload: Partial<IProduct>) => {
     const newGalleryUploads = payload.images || [];
     const newFeatureUploads = payload.featureImages || [];
 
-    // --- 1. HANDLE VIDEO REPLACEMENT ---
-    // If a new video is uploaded, ensure the old one is deleted from the cloud
+    // --- 1. HANDLE VIDEO & MANUAL REPLACEMENT ---
+    const unsetFields: Record<string, string> = {};
     if (payload.video && existingProduct.video && payload.video !== existingProduct.video) {
         payload.deleteImages.push(existingProduct.video);
+    } else if (
+        existingProduct.video &&
+        payload.deleteImages.includes(existingProduct.video) &&
+        !payload.video
+    ) {
+        unsetFields.video = "";
     }
+
+    if (
+        payload.userManual &&
+        existingProduct.userManual &&
+        payload.userManual !== existingProduct.userManual
+    ) {
+        payload.deleteImages.push(existingProduct.userManual);
+    } else if (payload.deleteManual) {
+        if (existingProduct.userManual) {
+            payload.deleteImages.push(existingProduct.userManual);
+        }
+        delete payload.userManual;
+        unsetFields.userManual = "";
+    }
+    delete payload.deleteManual;
 
     // --- 2. HANDLE IMAGES (Gallery & Features) ---
     const finalGalleryImages = [...(existingProduct.images || []), ...newGalleryUploads]
@@ -202,17 +233,19 @@ const updateProduct = async (id: string, payload: Partial<IProduct>) => {
     payload.images = Array.from(new Set(finalGalleryImages));
     payload.featureImages = Array.from(new Set(finalFeatureImages));
     // --- 3. DATABASE UPDATE ---
-    // Added runValidators: true to ensure Zod/Mongoose rules are enforced on updates
-    const updatedProduct = await Product.findByIdAndUpdate(id, payload, {
+    const updateOperation: Record<string, unknown> = { $set: payload };
+    if (Object.keys(unsetFields).length > 0) {
+        updateOperation.$unset = unsetFields;
+    }
+
+    const updatedProduct = await Product.findByIdAndUpdate(id, updateOperation, {
         new: true,
         runValidators: true
     });
 
     // --- 4. CLOUD STORAGE CLEANUP ---
     if (payload.deleteImages.length > 0) {
-        // We drop the 'await' here so the API responds instantly to the frontend.
-        // The server will delete the AWS S3 / Cloudinary files silently in the background.
-        Promise.all(payload.deleteImages.map(url => deleteFileFromS3(url)))
+        Promise.all(payload.deleteImages.map(url => deleteCloudAsset(url)))
             // eslint-disable-next-line no-console
             .catch(err => console.error("Background cloud deletion failed:", err));
     }
@@ -228,14 +261,17 @@ const deleteProduct = async (id: string) => {
 
     if (existingProduct.images && Array.isArray(existingProduct.images) && existingProduct.images.length) {
         const imageUrls = existingProduct.images.map(file => file);
-        await Promise.all(imageUrls.map(url => deleteFileFromS3(url)))
+        await Promise.all(imageUrls.map(url => deleteCloudAsset(url)))
     }
     if (existingProduct.featureImages && Array.isArray(existingProduct.featureImages) && existingProduct.featureImages.length) {
         const featureImageUrls = existingProduct.featureImages.map(file => file);
-        await Promise.all(featureImageUrls.map(url => deleteFileFromS3(url)))
+        await Promise.all(featureImageUrls.map(url => deleteCloudAsset(url)))
     }
     if (existingProduct.video) {
-        await deleteFileFromS3(existingProduct.video)
+        await deleteCloudAsset(existingProduct.video)
+    }
+    if (existingProduct.userManual) {
+        await deleteCloudAsset(existingProduct.userManual)
     }
     await Product.findByIdAndDelete(id);
     return null;

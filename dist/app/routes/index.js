@@ -15,6 +15,8 @@ const blog_route_1 = require("../modules/blog/blog.route");
 const product_route_1 = require("../modules/product/product.route");
 const category_route_1 = require("../modules/category/category.route");
 const Instruction_route_1 = require("../modules/Instruction/Instruction.route");
+const faq_route_1 = require("../modules/faq/faq.route");
+const distributorApplication_route_1 = require("../modules/distributorApplication/distributorApplication.route");
 exports.router = (0, express_1.Router)();
 const moduleRoutes = [
     {
@@ -36,6 +38,10 @@ const moduleRoutes = [
     {
         path: "/instruction",
         route: Instruction_route_1.InstructionRoutes
+    },
+    {
+        path: "/faq",
+        route: faq_route_1.FaqRoutes
     },
     {
         path: "/booking",
@@ -60,6 +66,10 @@ const moduleRoutes = [
     {
         path: "/contact",
         route: contact_route_1.ContactRoutes
+    },
+    {
+        path: "/distributor-application",
+        route: distributorApplication_route_1.DistributorApplicationRoutes
     },
     {
         path: "/blog",

@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.multerUpload = void 0;
+exports.multerMemoryUpload = exports.multerUpload = void 0;
 const multer_1 = __importDefault(require("multer"));
 const multer_s3_1 = __importDefault(require("multer-s3"));
 const aws_config_1 = require("./aws.config");
@@ -34,3 +34,9 @@ const storage = (0, multer_s3_1.default)({
     },
 });
 exports.multerUpload = (0, multer_1.default)({ storage: storage });
+exports.multerMemoryUpload = (0, multer_1.default)({
+    storage: multer_1.default.memoryStorage(),
+    limits: {
+        fileSize: 100 * 1024 * 1024, // 100MB max per file (supports product videos & PDFs)
+    },
+});

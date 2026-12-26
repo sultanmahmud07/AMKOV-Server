@@ -19,6 +19,42 @@ const AppError_1 = __importDefault(require("../../errorHelpers/AppError"));
 const sendEmail_1 = require("../../utils/sendEmail");
 const user_model_1 = require("../user/user.model");
 const OTP_EXPIRATION = 2 * 60; // 2minute
+const memoryOtpStore = new Map();
+const setOtp = (key, otp) => __awaiter(void 0, void 0, void 0, function* () {
+    if (redis_config_1.redisClient.isReady) {
+        yield redis_config_1.redisClient.set(key, otp, {
+            expiration: {
+                type: "EX",
+                value: OTP_EXPIRATION
+            }
+        });
+        return;
+    }
+    memoryOtpStore.set(key, {
+        otp,
+        expiresAt: Date.now() + OTP_EXPIRATION * 1000
+    });
+});
+const getOtp = (key) => __awaiter(void 0, void 0, void 0, function* () {
+    if (redis_config_1.redisClient.isReady) {
+        return yield redis_config_1.redisClient.get(key);
+    }
+    const entry = memoryOtpStore.get(key);
+    if (!entry)
+        return null;
+    if (Date.now() > entry.expiresAt) {
+        memoryOtpStore.delete(key);
+        return null;
+    }
+    return entry.otp;
+});
+const deleteOtp = (key) => __awaiter(void 0, void 0, void 0, function* () {
+    if (redis_config_1.redisClient.isReady) {
+        yield redis_config_1.redisClient.del([key]);
+        return;
+    }
+    memoryOtpStore.delete(key);
+});
 const generateOtp = (length = 6) => {
     //6 digit otp
     const otp = crypto_1.default.randomInt(10 ** (length - 1), 10 ** length).toString();
@@ -35,12 +71,7 @@ const sendOTP = (email, name) => __awaiter(void 0, void 0, void 0, function* () 
     }
     const otp = generateOtp();
     const redisKey = `otp:${email}`;
-    yield redis_config_1.redisClient.set(redisKey, otp, {
-        expiration: {
-            type: "EX",
-            value: OTP_EXPIRATION
-        }
-    });
+    yield setOtp(redisKey, otp);
     yield (0, sendEmail_1.sendEmail)({
         to: email,
         subject: "Your OTP Code",
@@ -60,7 +91,7 @@ const verifyOTP = (email, otp) => __awaiter(void 0, void 0, void 0, function* ()
         throw new AppError_1.default(401, "You are already verified");
     }
     const redisKey = `otp:${email}`;
-    const savedOtp = yield redis_config_1.redisClient.get(redisKey);
+    const savedOtp = yield getOtp(redisKey);
     if (!savedOtp) {
         throw new AppError_1.default(401, "Invalid OTP");
     }
@@ -69,7 +100,7 @@ const verifyOTP = (email, otp) => __awaiter(void 0, void 0, void 0, function* ()
     }
     yield Promise.all([
         user_model_1.User.updateOne({ email }, { isVerified: true }, { runValidators: true }),
-        redis_config_1.redisClient.del([redisKey])
+        deleteOtp(redisKey)
     ]);
 });
 exports.OTPService = {

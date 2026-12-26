@@ -1,6 +1,7 @@
 /* eslint-disable no-console */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import ejs from "ejs";
+import fs from "fs";
 import nodemailer from "nodemailer";
 import path from "path";
 import { envVars } from "../config/env";
@@ -36,7 +37,9 @@ export const sendEmail = async ({
     attachments
 }: SendEmailOptions) => {
     try {
-        const templatePath = path.join(__dirname, `templates/${templateName}.ejs`)
+        const distTemplatePath = path.join(__dirname, `templates/${templateName}.ejs`)
+        const srcTemplatePath = path.join(process.cwd(), `src/app/utils/templates/${templateName}.ejs`)
+        const templatePath = fs.existsSync(distTemplatePath) ? distTemplatePath : srcTemplatePath
         const html = await ejs.renderFile(templatePath, templateData)
         const info = await transporter.sendMail({
             from: envVars.EMAIL_SENDER.SMTP_FROM,

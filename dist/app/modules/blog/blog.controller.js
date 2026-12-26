@@ -46,8 +46,8 @@ const getSingleBlog = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 
     });
 }));
 const updateBlog = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _a;
-    const payload = Object.assign(Object.assign({}, req.body), { thumbnail: (_a = req.file) === null || _a === void 0 ? void 0 : _a.path });
+    const file = req.file;
+    const payload = Object.assign(Object.assign({}, req.body), { thumbnail: file === null || file === void 0 ? void 0 : file.location });
     const result = yield blog_service_1.BlogService.updateBlog(req.params.id, payload);
     (0, sendResponse_1.sendResponse)(res, {
         statusCode: 200,

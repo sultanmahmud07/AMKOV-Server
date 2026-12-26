@@ -64,8 +64,8 @@ const updateBlog = (id, payload) => __awaiter(void 0, void 0, void 0, function* 
         throw new Error("A blog with this slug already exists.");
     }
     const updatedBlog = yield blog_model_1.Blog.findByIdAndUpdate(id, payload, { new: true });
-    if (payload.thumbnail && existingBlog.thumbnail) {
-        yield (0, cloudinary_config_1.deleteImageFromCLoudinary)(existingBlog.thumbnail);
+    if (payload.deletedThumbnail && existingBlog.deletedThumbnail) {
+        yield (0, cloudinary_config_1.deleteImageFromCLoudinary)(existingBlog.deletedThumbnail);
     }
     return updatedBlog;
 });

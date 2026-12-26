@@ -1,9 +1,13 @@
 /* eslint-disable @typescript-eslint/consistent-indexed-object-style */
 
 import { Request, Response } from 'express';
+import httpStatus from 'http-status-codes';
+import { getCloudinaryPdfDownloadUrl, uploadProductFileToCloudinary } from '../../config/cloudinary.config';
+import AppError from '../../errorHelpers/AppError';
 import { catchAsync } from '../../utils/catchAsync';
 import { sendResponse } from '../../utils/sendResponse';
 import { IProduct } from './product.interface';
+import { Product } from './product.model';
 import { ProductService } from './product.service';
 
 // const fixOrderDefaults = async (req: Request, res: Response) => {
@@ -33,22 +37,37 @@ import { ProductService } from './product.service';
 //     }
 // };
 const createProduct = catchAsync(async (req: Request, res: Response) => {
-    // Cast req.files to handle the structure created by multer.fields()
-    const files = req.files as { [fieldname: string]: Express.MulterS3.File[] };
+    const files = req.files as { [fieldname: string]: Express.Multer.File[] };
 
-    // Safely extract the arrays (default to empty array if undefined)
     const galleryFiles = files?.['images'] || [];
     const featureFiles = files?.['featureImages'] || [];
     const videoFiles = files?.['video'] || [];
+    const manualFiles = files?.['userManual'] || [];
+
+    const [uploadedImages, uploadedFeatureImages, uploadedVideo, uploadedManual] = await Promise.all([
+        Promise.all(galleryFiles.map(file => uploadProductFileToCloudinary(file, "amkov/products/images", "image"))),
+        Promise.all(featureFiles.map(file => uploadProductFileToCloudinary(file, "amkov/products/features", "image"))),
+        videoFiles.length > 0
+            ? uploadProductFileToCloudinary(videoFiles[0], "amkov/products/videos", "video")
+            : Promise.resolve(undefined),
+        manualFiles.length > 0
+            ? uploadProductFileToCloudinary(manualFiles[0], "amkov/products/manuals", "raw")
+            : Promise.resolve(undefined),
+    ]);
+
     const payload: IProduct = {
         ...req.body,
-        images: galleryFiles.map(file => file.location), // S3 URLs for Gallery
-        featureImages: featureFiles.map(file => file.location), // S3 URLs for Features tab
+        images: uploadedImages,
+        featureImages: uploadedFeatureImages,
     };
-    // Safely check if a video was actually uploaded before adding it to payload
-    if (videoFiles.length > 0) {
-        payload.video = videoFiles[0].location; // <-- Grab the S3 URL of the first (and only) video
+
+    if (uploadedVideo) {
+        payload.video = uploadedVideo;
     }
+    if (uploadedManual) {
+        payload.userManual = uploadedManual;
+    }
+
     const result = await ProductService.createProduct(payload);
     sendResponse(res, {
         statusCode: 201,
@@ -107,10 +126,11 @@ const getSingleProduct = catchAsync(async (req: Request, res: Response) => {
 });
 
 const updateProduct = catchAsync(async (req: Request, res: Response) => {
-    const files = req.files as { [fieldname: string]: Express.MulterS3.File[] };
+    const files = req.files as { [fieldname: string]: Express.Multer.File[] };
     const galleryFiles = files?.['images'] || [];
     const featureFiles = files?.['featureImages'] || [];
     const videoFiles = files?.['video'] || [];
+    const manualFiles = files?.['userManual'] || [];
 
     // 1. Safely extract existing images from req.body (FormData can send string or array)
     let existingImages: string[] = [];
@@ -123,19 +143,38 @@ const updateProduct = catchAsync(async (req: Request, res: Response) => {
         existingFeatureImages = Array.isArray(req.body.featureImages) ? req.body.featureImages : [req.body.featureImages];
     }
 
-    // 2. Use Partial<IProduct> since an update might not include every required field
+    // 2. Upload any new files to Cloudinary in parallel
+    const [uploadedImages, uploadedFeatureImages, uploadedVideo, uploadedManual] = await Promise.all([
+        Promise.all(galleryFiles.map(file => uploadProductFileToCloudinary(file, "amkov/products/images", "image"))),
+        Promise.all(featureFiles.map(file => uploadProductFileToCloudinary(file, "amkov/products/features", "image"))),
+        videoFiles.length > 0
+            ? uploadProductFileToCloudinary(videoFiles[0], "amkov/products/videos", "video")
+            : Promise.resolve(undefined),
+        manualFiles.length > 0
+            ? uploadProductFileToCloudinary(manualFiles[0], "amkov/products/manuals", "raw")
+            : Promise.resolve(undefined),
+    ]);
+
+    // 3. Use Partial<IProduct> since an update might not include every required field
     const payload: Partial<IProduct> = {
         ...req.body,
-        // 3. MERGE the existing images with the newly uploaded ones
-        images: [...existingImages, ...galleryFiles.map(file => file.location)],
-        featureImages: [...existingFeatureImages, ...featureFiles.map(file => file.location)],
+        images: [...existingImages, ...uploadedImages],
+        featureImages: [...existingFeatureImages, ...uploadedFeatureImages],
     };
 
     // 4. Handle Video safely
-    if (videoFiles.length > 0) {
-        payload.video = videoFiles[0].location; // New video uploaded
+    if (uploadedVideo) {
+        payload.video = uploadedVideo;
     } else if (req.body.video) {
-        payload.video = req.body.video; // Keep existing video
+        payload.video = req.body.video;
+    }
+
+    // 5. Handle User Manual PDF safely
+    if (uploadedManual) {
+        payload.userManual = uploadedManual;
+        payload.deleteManual = false;
+    } else if (req.body.userManual && !req.body.deleteManual) {
+        payload.userManual = req.body.userManual;
     }
 
     const result = await ProductService.updateProduct(req.params.id, payload);
@@ -157,6 +196,34 @@ const deleteProduct = catchAsync(async (req: Request, res: Response) => {
         data: result,
     });
 });
+const getProductManual = catchAsync(async (req: Request, res: Response) => {
+    const { slug } = req.params;
+    const isDownload = req.query.download === "1" || req.query.download === "true";
+
+    const product = await Product.findOne({ slug }).select("slug userManual");
+    if (!product || !product.userManual) {
+        throw new AppError(httpStatus.NOT_FOUND, "Product user manual not found");
+    }
+
+    const fetchUrl = getCloudinaryPdfDownloadUrl(product.userManual) || product.userManual;
+    const upstream = await fetch(fetchUrl);
+
+    if (!upstream.ok) {
+        throw new AppError(httpStatus.BAD_GATEWAY, "Failed to retrieve user manual PDF");
+    }
+
+    const pdfBuffer = Buffer.from(await upstream.arrayBuffer());
+    const safeSlug = product.slug.replace(/[^a-z0-9-_]/gi, "-") || "product";
+
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader(
+        "Content-Disposition",
+        `${isDownload ? "attachment" : "inline"}; filename="${safeSlug}-user-manual.pdf"`
+    );
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    res.status(httpStatus.OK).send(pdfBuffer);
+});
+
 export const ProductController = {
     // fixOrderDefaults,
     createProduct,
@@ -164,6 +231,7 @@ export const ProductController = {
     getProductShortInfo,
     getRelativeProducts,
     getSingleProduct,
+    getProductManual,
     updateProduct,
     deleteProduct,
 };

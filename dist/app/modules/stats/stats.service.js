@@ -202,7 +202,7 @@ const getAdminStats = () => __awaiter(void 0, void 0, void 0, function* () {
     const recentProductsP = product_model_1.Product.find()
         .sort({ createdAt: -1 })
         .limit(5)
-        .populate("category", "name")
+        .populate("categories", "name")
         .lean();
     // ✅ Recent Users
     const recentUsersP = user_model_1.User.find()

@@ -7,6 +7,8 @@ const categorySchema = new mongoose_1.Schema({
     slug: { type: String, required: true, unique: true },
     thumbnail: { type: String },
     description: { type: String },
+    metaTitle: { type: String },
+    metaDescription: { type: String },
     visibility: { type: Boolean, default: true },
     order: { type: Number }
 }, {

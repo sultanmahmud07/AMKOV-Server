@@ -20,6 +20,7 @@ const blogSchema = new mongoose_1.Schema({
     content: { type: String, required: true },
     author: { type: mongoose_1.Schema.Types.ObjectId, ref: "User" },
     thumbnail: String,
+    deletedThumbnail: String,
     views: { type: Number, default: 0 },
     isPublished: { type: Boolean, default: true },
 }, { timestamps: true });

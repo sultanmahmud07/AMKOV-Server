@@ -18,14 +18,37 @@ exports.redisClient = (0, redis_1.createClient)({
     password: env_1.envVars.REDIS_PASSWORD,
     socket: {
         host: env_1.envVars.REDIS_HOST,
-        port: Number(env_1.envVars.REDIS_PORT)
+        port: Number(env_1.envVars.REDIS_PORT),
+        connectTimeout: 5000,
+        reconnectStrategy: (retries) => {
+            if (retries >= 2) {
+                return new Error('Redis connection retries exhausted');
+            }
+            return Math.min(retries * 500, 1000);
+        }
     }
 });
-exports.redisClient.on('error', err => console.log('Redis Client Error', err));
+let hasLoggedRedisError = false;
+exports.redisClient.on('error', (err) => {
+    if (!hasLoggedRedisError) {
+        hasLoggedRedisError = true;
+        console.warn('Redis Client Error:', err instanceof Error ? err.message : err);
+    }
+});
+exports.redisClient.on('ready', () => {
+    hasLoggedRedisError = false;
+});
 const connectRedis = () => __awaiter(void 0, void 0, void 0, function* () {
-    if (!exports.redisClient.isOpen) {
-        yield exports.redisClient.connect();
-        console.log("Redis Connected");
+    try {
+        if (!exports.redisClient.isOpen) {
+            yield exports.redisClient.connect();
+            console.log("Redis Connected");
+        }
+        return true;
+    }
+    catch (error) {
+        console.warn("Redis unavailable; continuing without Redis (using in-memory fallback):", error instanceof Error ? error.message : error);
+        return false;
     }
 });
 exports.connectRedis = connectRedis;

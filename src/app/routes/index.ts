@@ -13,6 +13,7 @@ import { ProductRoutes } from "../modules/product/product.route"
 import { CategoryRoutes } from "../modules/category/category.route"
 import { InstructionRoutes } from "../modules/Instruction/Instruction.route"
 import { FaqRoutes } from "../modules/faq/faq.route"
+import { DistributorApplicationRoutes } from "../modules/distributorApplication/distributorApplication.route"
 
 export const router = Router()
 
@@ -64,6 +65,10 @@ const moduleRoutes = [
     {
         path: "/contact",
         route: ContactRoutes
+    },
+    {
+        path: "/distributor-application",
+        route: DistributorApplicationRoutes
     },
     {
         path: "/blog",

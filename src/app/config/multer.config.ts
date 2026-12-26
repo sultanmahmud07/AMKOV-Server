@@ -35,3 +35,10 @@ const storage = multerS3({
 });
 
 export const multerUpload = multer({ storage: storage });
+
+export const multerMemoryUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 100 * 1024 * 1024, // 100MB max per file (supports product videos & PDFs)
+  },
+});

@@ -16,6 +16,7 @@ exports.sendEmail = void 0;
 /* eslint-disable no-console */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const ejs_1 = __importDefault(require("ejs"));
+const fs_1 = __importDefault(require("fs"));
 const nodemailer_1 = __importDefault(require("nodemailer"));
 const path_1 = __importDefault(require("path"));
 const env_1 = require("../config/env");
@@ -31,7 +32,9 @@ const transporter = nodemailer_1.default.createTransport({
 });
 const sendEmail = (_a) => __awaiter(void 0, [_a], void 0, function* ({ to, subject, templateName, templateData, attachments }) {
     try {
-        const templatePath = path_1.default.join(__dirname, `templates/${templateName}.ejs`);
+        const distTemplatePath = path_1.default.join(__dirname, `templates/${templateName}.ejs`);
+        const srcTemplatePath = path_1.default.join(process.cwd(), `src/app/utils/templates/${templateName}.ejs`);
+        const templatePath = fs_1.default.existsSync(distTemplatePath) ? distTemplatePath : srcTemplatePath;
         const html = yield ejs_1.default.renderFile(templatePath, templateData);
         const info = yield transporter.sendMail({
             from: env_1.envVars.EMAIL_SENDER.SMTP_FROM,

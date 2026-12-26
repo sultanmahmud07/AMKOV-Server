@@ -1,0 +1,60 @@
+<div style="font-family: Arial, sans-serif; max-width: 640px; margin: 0 auto; color: #023047; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+  <div style="background-color: #023047; color: #ffffff; padding: 24px 28px;">
+    <p style="margin: 0 0 6px; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #3A9AFF; font-weight: bold;">
+      AMKOV B2B Portal
+    </p>
+    <h2 style="margin: 0; font-size: 20px;">New Distributor Application Received</h2>
+  </div>
+
+  <div style="padding: 24px 28px; background-color: #ffffff;">
+    <p style="margin: 0 0 18px; font-size: 14px; color: #475569;">
+      A prospective partner submitted a distributor application on <%= submittedAt %>.
+    </p>
+
+    <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+      <tr>
+        <td style="padding: 8px 0; border-bottom: 1px solid #f1f5f9; font-weight: bold; width: 180px;">Company</td>
+        <td style="padding: 8px 0; border-bottom: 1px solid #f1f5f9;"><%= company %></td>
+      </tr>
+      <tr>
+        <td style="padding: 8px 0; border-bottom: 1px solid #f1f5f9; font-weight: bold;">Contact Person</td>
+        <td style="padding: 8px 0; border-bottom: 1px solid #f1f5f9;"><%= contactName %></td>
+      </tr>
+      <tr>
+        <td style="padding: 8px 0; border-bottom: 1px solid #f1f5f9; font-weight: bold;">Work Email</td>
+        <td style="padding: 8px 0; border-bottom: 1px solid #f1f5f9;"><a href="mailto:<%= workEmail %>" style="color: #3A9AFF;"><%= workEmail %></a></td>
+      </tr>
+      <tr>
+        <td style="padding: 8px 0; border-bottom: 1px solid #f1f5f9; font-weight: bold;">Phone / WhatsApp</td>
+        <td style="padding: 8px 0; border-bottom: 1px solid #f1f5f9;"><%= phone %></td>
+      </tr>
+      <tr>
+        <td style="padding: 8px 0; border-bottom: 1px solid #f1f5f9; font-weight: bold;">Country / Market</td>
+        <td style="padding: 8px 0; border-bottom: 1px solid #f1f5f9;"><%= country %></td>
+      </tr>
+      <tr>
+        <td style="padding: 8px 0; border-bottom: 1px solid #f1f5f9; font-weight: bold;">Sales Channel</td>
+        <td style="padding: 8px 0; border-bottom: 1px solid #f1f5f9;"><%= channel %></td>
+      </tr>
+      <tr>
+        <td style="padding: 8px 0; border-bottom: 1px solid #f1f5f9; font-weight: bold;">Estimated Quantity</td>
+        <td style="padding: 8px 0; border-bottom: 1px solid #f1f5f9;"><%= estimatedQuantity %></td>
+      </tr>
+      <tr>
+        <td style="padding: 8px 0; border-bottom: 1px solid #f1f5f9; font-weight: bold;">Categories</td>
+        <td style="padding: 8px 0; border-bottom: 1px solid #f1f5f9;"><%= selectedCategories %></td>
+      </tr>
+      <tr>
+        <td style="padding: 8px 0; border-bottom: 1px solid #f1f5f9; font-weight: bold;">Product Models</td>
+        <td style="padding: 8px 0; border-bottom: 1px solid #f1f5f9;"><%= productNames %></td>
+      </tr>
+    </table>
+
+    <div style="margin-top: 18px; padding: 14px; background-color: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0;">
+      <p style="margin: 0 0 6px; font-size: 12px; font-weight: bold; text-transform: uppercase; color: #64748b;">
+        Delivery Timeline &amp; Market Notes
+      </p>
+      <p style="margin: 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap;"><%= deliveryNeed %></p>
+    </div>
+  </div>
+</div>
